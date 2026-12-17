@@ -122,17 +122,17 @@ const features = [
   },
   {
     icon: 'retry',
-    title: 'At-least-once processing',
+    title: 'At-least-once',
     text: 'An event is marked processed only after Kafka acks or RabbitMQ confirms it, and failures are retried with per-type backoff, so your listener gets every event at least once.',
   },
   {
     icon: 'shield',
-    title: 'Effectively-once processing',
+    title: 'Effectively-once',
     text: 'The inbox records event ids in the transaction of your handler, so a redelivered event never changes data twice.',
   },
   {
     icon: 'mail',
-    title: 'At-most-once processing',
+    title: 'At-most-once',
     text: 'The non-transactional consumer commits the event id before your operation runs, so a side effect such as an email is never repeated.',
   },
   {

@@ -10,6 +10,12 @@ sidebar_position: 11
 
 All properties live under the `oncebox` prefix. Durations take Spring Boot's format (`250ms`, `10s`, `5m`, `24h`).
 
+The starter ships configuration metadata, so the IDE completes every `oncebox.*` property and shows its description
+and default. Out-of-range batch sizes and polling delays fail the context at startup, see
+[Validation](polling.md#validation). Not every property is checked that strictly: a `backoff.multiplier` below 1 and a
+`backoff.delay` of 0 silently fall back to the default, `defaults.max-retries` below 0 becomes 3 (while a negative
+`events.*.max-retries` fails the start), and `lock-at-least-for` above `lock-at-most-for` is not rejected.
+
 ## Global
 
 ```yaml
@@ -25,7 +31,7 @@ oncebox:
 
 | Property                                         | Description                                                                         | Default                        |
 |--------------------------------------------------|-------------------------------------------------------------------------------------|--------------------------------|
-| `thread-pool-size`                               | Threads shared by all pollers and jobs, see [sizing](polling.md#thread-pool)         | `min(available processors, 5)` |
+| `thread-pool-size`                               | Threads shared by all pollers and jobs, see [sizing](polling.md#thread-pool)         | one per poller and job         |
 | `schema.mode`                                    | How the tables are created: `flyway`, `liquibase`, `dev` or `none`, see [Schema Migrations](schema.md) | `none`                         |
 | `distributed-lock.resolve-by-polling-properties` | Derive lock times from each job's polling settings                                  | `true`                         |
 | `distributed-lock.lock-at-least-for`             | Minimum lock time when not derived                                                  | `1s`                           |
@@ -53,10 +59,13 @@ oncebox:
 | `type`              | `kafka` or `rabbit`; required                               | -                       |
 | `bean-name`         | Template bean to use when the context has several           | resolved by type        |
 | `emergency-timeout` | Maximum wait for the broker to acknowledge a batch          | `120s`                  |
+| `fail-on-unsafe-acks` | Kafka only: fail startup on `acks=0`; when `false`, only warn, see [startup checks](messaging.md#startup-checks-of-the-template) | `true` |
 
 ### Defaults and events
 
-`defaults` applies to every event type; each entry under `events` overrides it property by property.
+`defaults` applies to every event type; each entry under `events` overrides it property by property. Polling delays
+are inherited only when the event keeps the polling `type` of the defaults: `update-order` below switches to `fixed`
+and therefore sets its own `fixed-delay`.
 
 ```yaml
 oncebox:
@@ -271,6 +280,10 @@ oncebox:
 A map from event type to the class the payload is deserialized into. Keys must match the event types under
 `oncebox.outbox.events` on the publisher side. See [Inbox](inbox.md#deserialization).
 
+| Property                               | Description                                                                         | Default |
+|----------------------------------------|-------------------------------------------------------------------------------------|---------|
+| `oncebox.inbox.fail-on-empty-mappings` | Fail startup when `mappings` is missing or empty; when `false`, only warn           | `true`  |
+
 ### Inbox cleanup
 
 ```yaml
@@ -303,7 +316,7 @@ oncebox:
 
 | Property     | Description                                                                                           | Default |
 |--------------|-------------------------------------------------------------------------------------------------------|---------|
-| `enabled`    | Cache consumed ids. `false` when the section is absent, `true` when it is present without `enabled`   | `false` |
+| `enabled`    | Cache consumed ids. Must be set to `true` explicitly: a section with only `cache-name` leaves it off   | `false` |
 | `cache-name` | Name of a cache your `CacheManager` provides; required when the cache is enabled, unique per service  | -       |
 
 Requires `oncebox-inbox-cache`. See [Inbox](inbox.md#cache).

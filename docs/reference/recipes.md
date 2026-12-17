@@ -77,9 +77,10 @@ oncebox:
         topic: orders-exchange
 ```
 
-With RabbitMQ `topic` names the exchange, and every message is routed by its event type. A message no binding
-matches is dropped by the broker and still confirmed, so the event counts as sent - bind every event type before it
-is published:
+With RabbitMQ `topic` names the exchange, and every message is routed by its event type. Messages are published
+as mandatory: one that no binding matches is returned by the broker, counts as a failed send, is retried and, after
+`max-retries`, moves to the DLQ. Bind every event type before it is published, see
+[Routing](messaging.md#routing):
 
 ```java
 @Bean
@@ -144,14 +145,15 @@ oncebox:
       order-created: "com.example.OrderCreatedDto"
       order-deleted: "java.lang.Long"
     cache:
+      enabled: true
       cache-name: "billing-service:oncebox:inbox"
     metrics:
       enabled: true
 ```
 
 `mappings` tells the inbox container factories which class each event type deserializes to; the keys are the event
-types the publisher uses. Setting `cache-name` turns the cache on, which needs `oncebox-inbox-cache` and a
-`CacheManager` bean. The name carries the service: services sharing one cache store under one name skip each other's
+types the publisher uses. `cache.enabled: true` turns the cache on (a `cache-name` alone does not), which needs
+`oncebox-inbox-cache` and a `CacheManager` bean. The name carries the service: services sharing one cache store under one name skip each other's
 events. Cleanup of inbox records after `24h` is on by default. See [Inbox](inbox.md).
 
 ## Publisher and consumer in one service
@@ -176,6 +178,7 @@ oncebox:
     mappings:
       order-created: "com.example.OrderCreatedDto"
     cache:
+      enabled: true
       cache-name: "payment-service:oncebox:inbox"
 ```
 

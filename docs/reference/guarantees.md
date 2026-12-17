@@ -26,7 +26,7 @@ way round.
 The methods that store events require an existing transaction (`Propagation.MANDATORY`); calling them outside one
 fails with `IllegalTransactionStateException`.
 
-## At-least-once publishing
+## At-least-once
 
 An event is marked `PROCESSED` only after the broker acknowledges it: a completed send future for Kafka, a publisher
 confirm for RabbitMQ. Nothing has to be configured on the consumer side for this. Every other outcome keeps the event
@@ -51,7 +51,12 @@ At-least-once means an event can reach the broker more than once:
 
 - the broker accepted the event, but the instance crashed before writing `PROCESSED`;
 - the send timed out on the client (`emergency-timeout`) although the broker accepted it;
-- a batch outlived the stuck threshold and was recovered and sent again by another instance.
+- a batch outlived the stuck threshold and was recovered and sent again by another instance;
+- a RabbitMQ memory or disk alarm blocked the connection while a batch was being sent, and its unconfirmed events
+  were retried, see [Broker alarms](messaging.md#broker-alarms);
+- a RabbitMQ channel closed while a batch waited for confirms: the broker may have taken events whose confirms never
+  arrived, and they are retried;
+- the Kafka producer runs with `enable.idempotence=false`, so its own internal retries can write a record twice.
 
 Each copy carries the same event id in the `oncebox_event_id` header. Use the inbox, or make the consumer idempotent
 some other way.
@@ -92,11 +97,12 @@ If consumers need order, carry a version or timestamp in the payload and let the
 oncebox does not drop an event it has stored, with these exceptions that depend on configuration:
 
 - **DLQ disabled** - not a loss, but `FAILED` events stay in `outbox_events` until handled manually.
-- **Unroutable RabbitMQ messages** - an exchange without a binding for the event type accepts and discards the
-  message, and the broker still confirms it. See [Messaging Integration](messaging.md#routing).
 - **Inbox TTL** - inbox records are deleted after `oncebox.inbox.clean-up.ttl`; a duplicate that arrives later is not
   recognised.
 - **Non-transactional consumer** - a failed operation is not retried, by design.
+- **Kafka `acks=0` with `fail-on-unsafe-acks: false`** - the producer does not wait for the broker, so a record lost
+  on the way still counts as sent. The starter refuses `acks=0` unless this flag is set, see
+  [Messaging Integration](messaging.md).
 
 ## Limitations
 

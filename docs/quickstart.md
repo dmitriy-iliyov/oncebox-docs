@@ -21,21 +21,21 @@ The starter, exactly one database dialect and exactly one broker module are requ
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-starter</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- exactly one of: oncebox-postgresql, oncebox-mysql, oncebox-oracle -->
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-postgresql</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- exactly one of: oncebox-kafka, oncebox-rabbit -->
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-kafka</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ a migration tool, and managing them yourself are in [Schema Migrations](referenc
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-flyway</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- the versions come from Spring Boot -->
@@ -81,14 +81,14 @@ Optional modules:
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-metrics</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- REST API for the dead letter queue; reuses the dialect added above -->
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-dlq-api</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- AspectJ for the @OutboxPublish annotation; the version comes from Spring Boot -->
@@ -186,20 +186,20 @@ See [Publishing Events](reference/publishing.md) for the details.
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-starter</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-postgresql</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- creates inbox_events, as on the publisher side -->
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-flyway</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 <dependency>
     <groupId>org.flywaydb</groupId>
@@ -214,7 +214,7 @@ See [Publishing Events](reference/publishing.md) for the details.
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-inbox-cache</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -235,11 +235,12 @@ oncebox:
     mappings:
       create-example-event: "com.example.ExampleDto"
     cache:
+      enabled: true
       cache-name: "<service-name>:oncebox:inbox"
 ```
 
-Cleanup of inbox records is enabled by default. The cache is enabled as soon as `cache.cache-name` is set; the name
-must be unique per service, see [Inbox](reference/inbox.md#cache).
+Cleanup of inbox records is enabled by default. The cache is off unless `cache.enabled: true` is set; a `cache-name`
+alone does not turn it on. The name must be unique per service, see [Inbox](reference/inbox.md#cache).
 
 ### 3. Consume
 

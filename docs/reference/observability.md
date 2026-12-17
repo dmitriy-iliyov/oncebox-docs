@@ -14,7 +14,7 @@ Metrics come from the `oncebox-metrics` module, through Micrometer:
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-metrics</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -48,6 +48,10 @@ The names below are as Prometheus exports them. "Tasks" are both the per-type ev
 | `outbox_dlq_events_by_event_type_and_status` | DLQ events by type and status           | `event_type`, `status={moved, in_process, to_retry}`|
 | `oncebox_polling_delay_milliseconds`         | Current delay between task iterations   | `task_type`                                         |
 
+There is no gauge for `FAILED` events. With the DLQ enabled they move there and show up as
+`outbox_dlq_events_by_status{status="moved"}`; with the DLQ disabled they stay in `outbox_events` and are visible
+only by querying the table.
+
 Event gauges run `COUNT` queries and show the exact numbers. To keep Prometheus scrapes from loading the database,
 their values are cached by default (`gauge.cache.ttls`); `gauge.cache.enabled: false` turns the cache off.
 
@@ -61,15 +65,20 @@ their values are cached by default (`gauge.cache.ttls`); `gauge.cache.enabled: f
 | `oncebox_started_tasks_total`                | Task iterations started         | `task_type`                                                                           |
 | `oncebox_skipped_tasks_total`                | Task iterations skipped         | `task_type`                                                                           |
 | `oncebox_succeeded_tasks_total`              | Task iterations succeeded       | `task_type`                                                                           |
-| `oncebox_failed_tasks_total`                 | Task iterations failed          | `task_type`                                                                           |
+| `oncebox_failed_tasks_total`                 | Task iterations that threw      | `task_type`                                                                           |
 
 ### Timers
 
 | Metric                             | Description                   | Tags        |
 |------------------------------------|-------------------------------|-------------|
-| `oncebox_task_processing_duration` | Duration of a task iteration  | `task_type` |
+| `oncebox_task_processing_duration_seconds` | Duration of a task iteration  | `task_type` |
 
-The timer shows where time goes during bulk recovery or DLQ reprocessing.
+The timer is exported as `oncebox_task_processing_duration_seconds_count`, `_sum` and `_max`. It shows where time goes
+during bulk recovery or DLQ reprocessing.
+
+`outbox_events_rate_total` counts the rows actually written as `PROCESSED`, and DLQ moves are counted after their
+transaction commits, so neither counts an outcome that was dropped by [fencing](core.mdx#fencing-with-a-lock-token)
+or rolled back.
 
 ## Inbox
 
@@ -79,7 +88,7 @@ The timer shows where time goes during bulk recovery or DLQ reprocessing.
 | `inbox_cache_action_total`           | counter | Inbox cache hits and misses     | `action_type={hit, miss}`                               |
 | `oncebox_polling_delay_milliseconds` | gauge   | Current cleanup delay           | `task_type={inbox-cleanup}`                             |
 | `oncebox_*_tasks_total`              | counter | Cleanup iterations by state     | `task_type={inbox-cleanup}`                             |
-| `oncebox_task_processing_duration`   | timer   | Duration of a cleanup iteration | `task_type={inbox-cleanup}`                             |
+| `oncebox_task_processing_duration_seconds` | timer | Duration of a cleanup iteration | `task_type={inbox-cleanup}`                       |
 
 ## What to alert on
 
@@ -88,7 +97,7 @@ The timer shows where time goes during bulk recovery or DLQ reprocessing.
 | `outbox_events_by_status{status="pending"}` keeps growing          | Publishing does not keep up, or the broker is down       |
 | `outbox_events_by_status{status="in_process"}` stays above zero    | Batches are stuck; check senders and `emergency-timeout`  |
 | `outbox_dlq_events_by_status{status="moved"}` above zero           | Events need review                                       |
-| `rate(oncebox_failed_tasks_total[5m])` above zero                  | A poller or a background job is failing                  |
+| `rate(oncebox_failed_tasks_total[5m])` above zero                  | A poller or a background job throws: the database is down, a lock cannot be taken |
 | `inbox_events_total{type="failed"}` growing                        | Consumer operations are failing                          |
 
 ## Grafana

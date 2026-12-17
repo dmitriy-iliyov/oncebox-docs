@@ -36,13 +36,20 @@ The result is tracked per event, not per batch:
 
 An event reported as both acknowledged and failed is treated as failed.
 
+On shutdown, the executor first waits up to 60 seconds for running tasks to finish. A batch still running after that
+is interrupted: if it is waiting for acknowledgements, acknowledged events stay `PROCESSED` and the others count as a
+failed attempt and are retried after the backoff. The executor then waits up to ten more seconds for interrupted
+batches to write their outcome before the `DataSource` closes, so shutdown can take up to 70 seconds; a batch that
+takes longer is left to stuck recovery.
+
 ## Retries and backoff
 
 Each failure increments `retry_count`. While attempts remain, the event goes back to `PENDING` with
 `next_retry_at = now + delay`; once they are exhausted, it becomes `FAILED`.
 
 `max-retries` is the total number of send attempts. With `max-retries: 3`, an event is sent at most three times: the
-third failure makes it `FAILED`.
+third failure makes it `FAILED`. `max-retries: 0` behaves like `1`: an event is always sent once, and its first
+failure makes it `FAILED`.
 
 The delay after the n-th failed attempt is:
 

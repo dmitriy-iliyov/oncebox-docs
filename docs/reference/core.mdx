@@ -97,6 +97,9 @@ and every age check (retry due, stuck threshold, TTL) is compared against the da
 | MySQL      | `UTC_TIMESTAMP(6)`   | `DATETIME(6)`, UTC wall time         |
 | Oracle     | `SYSTIMESTAMP`       | `TIMESTAMP WITH TIME ZONE`           |
 
+On Oracle, `oncebox_jobs` is the exception: its lock columns are `TIMESTAMP(3)` holding UTC (`SYS_EXTRACT_UTC`), not
+`TIMESTAMP WITH TIME ZONE`.
+
 The JVM only passes durations (a retry delay, a TTL). Clock skew between application instances, or between an
 instance and the database, cannot make an event due too early, recover a batch that is still being sent, or delete
 an event before its TTL.
@@ -111,9 +114,12 @@ Besides one poller per event type, the outbox runs:
 | Outbox cleanup         | `oncebox.outbox.clean-up.enabled` | Deletes `PROCESSED` events older than the TTL                     |
 | DLQ transfer to        | `oncebox.outbox.dlq.enabled`      | Moves `FAILED` events to `outbox_dlq_events`                      |
 | DLQ transfer from      | `oncebox.outbox.dlq.enabled`      | Moves `TO_RETRY` DLQ events back to `outbox_events`               |
-| DLQ cleanup            | `oncebox.outbox.dlq.enabled`      | Deletes `RESOLVED` DLQ events older than the TTL                  |
+| DLQ cleanup            | `oncebox.outbox.dlq.enabled` and `oncebox.outbox.dlq.clean-up.enabled` | Deletes `RESOLVED` DLQ events older than the TTL |
 
-The inbox runs one job, the inbox cleanup.
+The inbox runs one job, the inbox cleanup, when `oncebox.inbox.clean-up.enabled` (on by default).
+
+A job that throws - the database is down, a lock cannot be taken - is counted as a failed run in
+`oncebox_failed_tasks_total`, and an adaptive job backs off after it, see [Polling](polling.md#adaptive).
 
 Cleanup jobs take a distributed lock in the `oncebox_jobs` table, so only one instance runs each of them at a time.
 See [Polling](polling.md#distributed-lock).

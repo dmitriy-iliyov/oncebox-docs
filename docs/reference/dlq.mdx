@@ -79,7 +79,7 @@ Add `oncebox-dlq-api` to expose the DLQ over HTTP. It reuses the dialect module 
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-dlq-api</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -104,10 +104,16 @@ Rules enforced by validation:
 
 - `status` and `eventType` filter `/batch` and `/count`; without either, all DLQ events are paged or counted;
 - `batchNumber` is zero-based; `batchSize` is between 10 and 100;
-- a batch body takes exactly one selector: either `ids` (at most 1000) or `eventType`;
+- a batch body takes exactly one selector: either `ids` (at most 1000) or `eventType`. In code, `DlqFilter.build()`
+  throws `InvalidDlqFilterException` when both are given; a filter with neither is valid for reading and counting,
+  but the repository's update and delete reject it;
 - the target status cannot be `IN_PROCESS`;
 - an event that a transfer job currently holds (`IN_PROCESS`) is not updated or deleted: a single-event request
-  answers `409`, a batch request skips it and reports it in the response.
+  answers `409`, a batch request skips it;
+- a single-event request for an id that is not in the DLQ answers `404`;
+- a batch request that changed fewer events than it named answers `PARTIAL_SUCCESS` with both counts. The response
+  does not say which ids were skipped, and its message names only `IN_PROCESS`, although ids that are not in the DLQ
+  are skipped the same way.
 
 Retry every failed event of one type:
 

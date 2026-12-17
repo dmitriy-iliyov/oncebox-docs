@@ -41,7 +41,7 @@ starter declares both modules as optional, so add the one of your mode yourself.
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-flyway</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- versions come from Spring Boot -->
@@ -95,7 +95,7 @@ oncebox's own Flyway is not affected by `spring.flyway.*`.
 <dependency>
     <groupId>io.github.dmitriy-iliyov</groupId>
     <artifactId>oncebox-liquibase</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 
 <!-- version comes from Spring Boot -->
@@ -150,7 +150,7 @@ Only the tables of the features that are enabled are migrated:
 | `outbox` | `outbox_events`     | the outbox is enabled                                   |
 | `dlq`    | `outbox_dlq_events` | the outbox and its DLQ are enabled                      |
 | `inbox`  | `inbox_events`      | the inbox is enabled                                    |
-| `jobs`   | `oncebox_jobs`      | the cleanup of an enabled outbox or inbox is enabled    |
+| `jobs`   | `oncebox_jobs`      | any cleanup is enabled: of the outbox, of its DLQ, or of the inbox |
 
 The feature name is the one in the history table names, for example `oncebox_inbox_schema_history`. The order in
 which features are migrated is not part of the contract. Enabling a feature later, say the DLQ, creates its table on

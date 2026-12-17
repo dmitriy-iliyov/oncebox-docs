@@ -38,7 +38,14 @@ public interface IdempotentConsumer {
 ```
 
 The single-message variants run the operation only if the id is new. The batch variants filter out consumed events and
-pass only the new ones to the operation; if all of them are known, the operation is not called.
+pass only the new ones to the operation, in the order they were received; an event repeated within one batch keeps
+its first copy. If all of them are known, the operation is not called. This keeps the order of one batch only; it is
+not an ordering guarantee, see [Ordering](guarantees.md#ordering).
+
+On MySQL and Oracle, a batch whose ids another listener inserts at the same moment fails with
+`ConcurrentInsertException` (from `io.github.dmitriyiliyov.oncebox.core.inbox`), and the transaction rolls back. Let it
+propagate, so the broker redelivers the batch: on the next delivery the concurrently stored ids are recognised as
+duplicates.
 
 `OnceboxHeadersUtils::extractId` reads the id from the `oncebox_event_id` header and works as an `EventIdExtractor`
 for Spring `Message` objects:
@@ -51,11 +58,19 @@ public void listen(Message<OrderDto> message) {
 ```
 
 ```java
-@KafkaListener(topics = "orders", containerFactory = "inboxKafkaListenerContainerFactory", batch = "true")
+@KafkaListener(topics = "orders", containerFactory = "inboxKafkaListenerContainerFactory")
 public void listen(List<Message<OrderDto>> messages) {
     idempotentConsumer.consume(messages, OnceboxHeadersUtils::extractId, batch -> handleAll(batch));
 }
 ```
+
+:::caution Batch listeners need a batch factory
+`inboxKafkaListenerContainerFactory` converts batches only when it is a batch factory itself, that is with
+`spring.kafka.listener.type: batch`. A `batch = "true"` endpoint on the default record factory receives its payloads
+unconverted, as raw strings, and fails on the `OrderDto` cast. With `spring.kafka.listener.type: batch`, single-record
+listeners on the same factory need `batch = "false"`. To keep both kinds apart, declare a separate batch factory with
+`BatchMessagingMessageConverter` around the `inboxKafkaRecordMessageConverter` bean, as the consumer example does.
+:::
 
 More examples are in the
 [consumer example](https://github.com/dmitriy-iliyov/oncebox/tree/main/oncebox-example/oncebox-consumer-example).
@@ -132,8 +147,15 @@ oncebox:
       update-order: "com.example.OrderUpdatedDto"
 ```
 
-The keys must match the event types declared on the publisher side under `oncebox.outbox.events`. Several event types
-can share one topic or exchange; the header tells them apart, and a listener can dispatch on it:
+The keys must match the event types declared on the publisher side under `oncebox.outbox.events`.
+
+Mappings are required: without them, or with an empty map, the context fails to start. Two exceptions, for listeners
+that read raw records and convert payloads themselves: your own converter bean named
+`inboxKafkaRecordMessageConverter` or `inboxRabbitMessageConverter` replaces the built-in one together with the check,
+and `oncebox.inbox.fail-on-empty-mappings: false` lets the context start with a warning - every event that reaches the
+built-in converter then fails to convert.
+
+Several event types can share one topic or exchange; the header tells them apart, and a listener can dispatch on it:
 
 ```java
 private final Map<String, Consumer<Object>> handlers;
@@ -157,10 +179,13 @@ most duplicate checks do not reach the database:
 oncebox:
   inbox:
     cache:
+      enabled: true
       cache-name: "<service-name>:oncebox:inbox"
 ```
 
-The cache is enabled as soon as the section is present (or with `enabled: true`), and `cache-name` is then required.
+The cache is enabled only by `enabled: true`; a section with only `cache-name` leaves it off, silently. With
+`enabled: true`, `cache-name` is required. Without `oncebox-inbox-cache` on the classpath the cache stays off too, also
+without a message.
 The cache itself - Redis or anything else - is configured by you, through a `CacheManager` bean, and `cache-name`
 must match a cache that `CacheManager` provides.
 
@@ -168,7 +193,8 @@ must match a cache that `CacheManager` provides.
 Without the cache, every duplicate check is a query against `inbox_events`.
 :::
 
-An id is put into the cache only after the operation succeeded, so a rolled-back event is not cached.
+An id is put into the cache only after the surrounding transaction commits; on a rollback nothing is cached, and the
+redelivered event is processed again. Without an active transaction the id is cached right after the operation.
 
 :::danger The cache name must be unique per service
 A cache hit skips the operation without reaching the database, and the cache key is the event id alone. Services that

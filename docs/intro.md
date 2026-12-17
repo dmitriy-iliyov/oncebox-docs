@@ -26,14 +26,14 @@ simple, portable and explicit.
 ## Key features
 
 - **Atomic persistence** - events are stored in the same transaction as the business change.
-- **At-least-once delivery** - a batch is marked processed only after the broker acknowledges it; failures are retried
+- **At-least-once** - a batch is marked processed only after the broker acknowledges it; failures are retried
   with configurable backoff per event type.
-- **Effectively-once processing** - the transactional inbox records an event id in the same transaction as its
+- **Effectively-once** - the transactional inbox records an event id in the same transaction as its
   handling, so a redelivered event never changes data twice.
-- **At-most-once processing** - the non-transactional inbox records the id before handling, so a side effect such as
+- **At-most-once** - the non-transactional inbox records the id before handling, so a side effect such as
   sending an email is never repeated.
 - **Dead letter queue** - events that fail after all retries are moved to a DLQ table and managed through a REST API.
-- **Adaptive polling** - the polling delay grows while there is nothing to do and drops as soon as work appears.
+- **Adaptive polling** - the polling delay grows while there is little to do and drops back under a full load.
 - **Self-healing** - batches stuck after a crash are returned to the queue, and their late outcome is fenced off.
 - **Background maintenance** - processed outbox events, resolved DLQ events and old inbox records are cleaned up.
 - **Observability** - Micrometer metrics with ready-made Grafana dashboards.

@@ -1,0 +1,35 @@
+{
+  "docs": [
+    "intro",
+    "quickstart",
+    {
+      "type": "category",
+      "label": "Reference",
+      "collapsed": false,
+      "link": {
+        "type": "doc",
+        "id": "reference/index"
+      },
+      "items": [
+        "reference/core",
+        "reference/guarantees",
+        "reference/publishing",
+        "reference/processing",
+        "reference/dlq",
+        "reference/inbox",
+        "reference/messaging",
+        "reference/persistence",
+        "reference/polling",
+        "reference/observability",
+        "reference/configuration",
+        "reference/recipes"
+      ]
+    },
+    "production",
+    "troubleshooting",
+    "examples",
+    "agent-skill",
+    "contributing",
+    "support-policy"
+  ]
+}

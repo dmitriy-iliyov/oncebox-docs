@@ -42,6 +42,13 @@ const config = {
         docs: {
           sidebarPath: './sidebars.js',
           editUrl: `${docsRepoUrl}/edit/main/`,
+          // the released version is served at /docs/, the unreleased one at /docs/next/
+          lastVersion: '2.0.1',
+          versions: {
+            current: {label: 'Next', path: 'next', banner: 'unreleased'},
+            '2.0.1': {label: '2.0.1'},
+            '2.0.0': {label: '2.0.0', path: '2.0.0'},
+          },
         },
         blog: false,
         theme: {
@@ -104,6 +111,7 @@ const config = {
               + 'src="https://img.shields.io/maven-central/v/io.github.dmitriy-iliyov/oncebox-starter?label=release&color=4f8f2c&style=flat-square" />'
               + '</a>',
           },
+          {type: 'docsVersionDropdown', position: 'right'},
           {
             href: 'https://javadoc.io/doc/io.github.dmitriy-iliyov/oncebox-core',
             label: 'Javadoc',
@@ -128,6 +136,8 @@ const config = {
             items: [
               {label: 'Contributing', to: '/docs/contributing/'},
               {label: 'Support Policy', to: '/docs/support-policy/'},
+              {label: 'Release Notes', to: '/docs/release-notes/'},
+              {label: 'Migration Guide', to: '/docs/migration/'},
               {label: 'Releases', href: `${repoUrl}/releases`},
               {label: 'CI', href: `${repoUrl}/actions/workflows/ci.yml`},
               {label: 'Coverage', href: 'https://codecov.io/github/dmitriy-iliyov/oncebox'},

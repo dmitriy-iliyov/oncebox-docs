@@ -26,6 +26,8 @@ const sidebars = {
         'reference/recipes',
       ],
     },
+    'migration',
+    'release-notes',
     'production',
     'troubleshooting',
     'examples',

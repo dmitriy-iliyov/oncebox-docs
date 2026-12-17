@@ -35,17 +35,29 @@ of them fail silently when missed - the service runs, and events are delayed, du
   `FAILED`, see [Dead Letter Queue](reference/dlq.mdx).
 - **The DLQ REST API is secured.** `oncebox-dlq-api` exposes `/api/outbox-dlq/events` without authentication of its
   own; protect the path with Spring Security, see [REST API](reference/dlq.mdx#rest-api).
-- **The thread pool fits the tasks.** `oncebox.thread-pool-size` at least `2 + n` (`5 + n` with the DLQ) for `n`
-  event types, see [Thread pool](reference/polling.md#thread-pool).
+- **The connection pool fits the thread pool.** By default every poller and job gets its own thread, and each may
+  hold a database connection at once. With many event types, size the connection pool (HikariCP has 10 by default)
+  or set `oncebox.thread-pool-size` lower, see [Thread pool](reference/polling.md#thread-pool).
 - **`initial-delay` is a conscious choice.** Pollers start `5m` after startup by default, so every deployment delays
   sending by that much, see [Polling](reference/polling.md#properties).
+
+- **The shutdown grace period fits oncebox.** On shutdown oncebox waits up to 60 seconds for running batches, then
+  interrupts them and waits up to 10 more seconds for their outcome. Keep Kubernetes
+  `terminationGracePeriodSeconds` (or your platform's equivalent) above 70 seconds, or batches killed mid-send are
+  left to stuck recovery and sent again. See [Processing](reference/processing.mdx).
 
 ## Broker
 
 - **Kafka producer: `acks=all` and `enable.idempotence=true`**, and `emergency-timeout` at or above
-  `delivery.timeout.ms`, see [Apache Kafka](reference/messaging.md#apache-kafka).
-- **RabbitMQ: a binding for every event type.** An unrouted message is confirmed and lost, see
-  [Routing](reference/messaging.md#routing).
+  `delivery.timeout.ms`, see [Apache Kafka](reference/messaging.md#apache-kafka). `acks=0` no longer starts unless
+  `oncebox.outbox.sender.fail-on-unsafe-acks: false`.
+- **Kafka: the outbox template is not transactional and sends values with `StringSerializer`.** Otherwise the
+  context fails to start; give the outbox its own template, see
+  [Startup checks of the template](reference/messaging.md#startup-checks-of-the-template).
+- **RabbitMQ: a binding for every event type.** An unroutable event fails, is retried and lands in the DLQ instead of
+  being delivered, see [Routing](reference/messaging.md#routing).
+- **RabbitMQ: `spring.rabbitmq.channel-rpc-timeout` below the stuck threshold**, for example `60s`, so a batch that
+  waits out a broker alarm is not recovered and sent twice, see [Broker alarms](reference/messaging.md#broker-alarms).
 - **Topics, exchanges and queues exist.** oncebox creates none of them.
 
 ## Consuming
@@ -57,8 +69,8 @@ of them fail silently when missed - the service runs, and events are delayed, du
   [Choosing a consumer](reference/inbox.md#choosing-a-consumer).
 - **The cache name is unique per service.** `"<service-name>:oncebox:inbox"`; a shared name makes services skip each
   other's events, see [Cache](reference/inbox.md#cache).
-- **Kafka: no auto-commit, and a recoverer on the error handler**; RabbitMQ: a dead letter exchange if failed messages
-  are not requeued. See [Consumer acknowledgement](reference/messaging.md#consumer-acknowledgement).
+- **Kafka: a recoverer on the error handler, and no auto-commit**; RabbitMQ: a dead letter exchange if failed
+  messages are not requeued. See [Consumer acknowledgement](reference/messaging.md#consumer-acknowledgement).
 
 ## Monitoring
 
@@ -66,5 +78,7 @@ of them fail silently when missed - the service runs, and events are delayed, du
   [Observability](reference/observability.md).
 - **Alerts cover the backlog and the DLQ.** The signals worth alerting on are listed in
   [What to alert on](reference/observability.md#what-to-alert-on).
+- **`oncebox_failed_tasks_total` is alerted on.** It counts poller and job runs that threw - the database down, a
+  lock error - and stays at zero in a healthy service.
 - **The startup warnings are read.** The starter logs a warning for every broker or inbox setting above that it can
-  detect; none of them stops the service.
+  detect and does not refuse outright.

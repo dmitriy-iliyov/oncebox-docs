@@ -49,8 +49,13 @@ public @interface OutboxPublish {
 }
 ```
 
-By default the return value is the payload. `payload` is a SpEL expression over the method parameters (by name) and
-`#result`:
+By default the return value is the payload. `payload` is a SpEL expression, evaluated after the method returns. It
+sees:
+
+- the return value as `#result`;
+- each argument by its index, as `#p0` or `#a0`;
+- each argument by its parameter name, such as `#command`, when the class is compiled with `-parameters`; the names
+  are read from the method of the target class, not of an interface it implements.
 
 ```java
 @Transactional
@@ -71,8 +76,8 @@ Rules:
 - the method must be `public` and called through the Spring proxy (not from the same class);
 - a `null` payload fails the call;
 - a `List` payload is published as a batch;
-- parameter names are available when the code is compiled with `-parameters`, which the Spring Boot Maven and Gradle
-  plugins enable by default;
+- parameter names are available when the code is compiled with `-parameters`, which `spring-boot-starter-parent` and
+  the Spring Boot Gradle plugin switch on; without it a name resolves to `null`, and `#p0` still works;
 - AspectJ has to be on the classpath: add `spring-boot-starter-aop`. The starter registers the aspect only when
   AspectJ is present, so without it the application starts, but annotated methods publish nothing.
 

@@ -17,7 +17,15 @@ sidebar_position: 8
 | Oracle     | 23              | `oncebox-oracle`     | `RAW(16)`   | `TIMESTAMP WITH TIME ZONE` |
 
 Add exactly one dialect module. The starter declares all three as optional, so none is on your classpath by default,
-and the matching one is selected from the database the `DataSource` points at.
+and the matching one is selected from the JDBC URL in `spring.datasource.url` (or `spring.datasource.hikari.jdbc-url`).
+
+:::caution The JDBC URL property must be set
+The dialect is chosen from the property, not from the `DataSource` bean. A `DataSource` declared in code without
+`spring.datasource.url`, or one supplied by Testcontainers `@ServiceConnection`, selects no dialect, and the context
+fails on a missing `OnceboxRepositoryFactory` bean. Set `spring.datasource.url` as well (for tests, through
+`@DynamicPropertySource`). Only `jdbc:postgresql:`, `jdbc:mysql:` and `jdbc:oracle:` URLs are supported; an H2 or
+`jdbc:mariadb:` URL fails the context with `Unsupported database`.
+:::
 
 Repositories use Spring's `JdbcTemplate` directly; no JPA or Hibernate is involved, and the outbox works the same
 whether your application uses JPA, jOOQ or plain JDBC - as long as they share the transaction manager and
@@ -62,7 +70,7 @@ own `jdbcTemplate`, and every `JdbcTemplate` injected by type in the application
 | Table               | Needed when                         | Contents                                         |
 |---------------------|-------------------------------------|--------------------------------------------------|
 | `outbox_events`     | the outbox is enabled               | Events waiting for, in, or after delivery        |
-| `oncebox_jobs`      | outbox or inbox cleanup is enabled  | Distributed locks of the cleanup jobs            |
+| `oncebox_jobs`      | any cleanup is enabled (outbox, DLQ or inbox) | Distributed locks of the cleanup jobs  |
 | `outbox_dlq_events` | the outbox and its DLQ are enabled  | Events that exhausted their retries              |
 | `inbox_events`      | the inbox is enabled                | Ids of consumed events                           |
 
@@ -182,7 +190,9 @@ CREATE TABLE IF NOT EXISTS oncebox_jobs (
 ```
 
 One row per cleanup job: `outbox-processed-cleanup`, `outbox-dlq-cleanup` and `inbox-cleanup`. A row is inserted when
-the job is enabled, with a lock that has already expired.
+the job is enabled, with a lock that has already expired. On every start the existing row gets the current
+`lock_at_least_for` and `lock_at_most_for`; its lock is left as it is, so a starting instance does not release a lock
+that another instance holds.
 
 | Column              | Meaning                                                                                  |
 |---------------------|------------------------------------------------------------------------------------------|
@@ -218,6 +228,17 @@ spring:
 ```
 
 PostgreSQL and Oracle are not affected.
+
+## Oracle batch sizes
+
+Oracle releases before 23ai reject an `IN` list of more than 1000 elements (`ORA-01795`), and oncebox passes a batch
+to the database as a single `IN` list. On Oracle the starter probes the database once at startup; if it has that
+limit, every effective batch size above 1000 fails the context - events, stuck recovery, the cleanups and the DLQ
+transfers, including the values they inherit from defaults. Lower them to 1000 or less, see
+[Troubleshooting](../troubleshooting.md#a-batch-size-above-1000-on-oracle).
+
+The batch `consume` of the inbox splits its lookup into chunks of 1000 by itself, since its size comes from the
+listener, not from oncebox.
 
 ## Table growth
 
